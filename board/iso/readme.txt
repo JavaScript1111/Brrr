@@ -14,9 +14,12 @@ QEMU x86-64 kernel configuration with a smaller ISO-specific fragment.
 Network, graphics, sound, storage and USB drivers are retained; cgroups,
 System V IPC, automount, virtio balloon/MMIO and debug information are
 not included. DHCP is enabled on eth0. This is a console system; it does not
-include a graphical desktop. Use aplay to play WAV files and amixer to
-adjust the volume. The post-build script removes unused C++ and OpenMP
-runtimes; software that loads them dynamically must be accounted for before
+include a graphical desktop. After logging in as root, the custom brsh
+command shell starts. Type help for its built-ins; use aplay to play WAV
+files and amixer to adjust the volume. BusyBox remains responsible for
+startup scripts, DHCP and common commands. brsh is not a POSIX shell:
+it does not support pipelines, redirection or shell expansions. The
+post-build script removes unused C++ and OpenMP runtimes; software that loads them dynamically must be accounted for before
 adding it to this image. For example, boot it in QEMU with:
 
   qemu-system-x86_64 -m 512 -cdrom output/images/rootfs.iso9660

@@ -13,12 +13,24 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    env:
+      BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bzip2 cpio file g++ gcc git gzip libncurses-dev libssl-dev make patch perl python3 rsync unzip wget xz-utils
+      - name: Cache downloads and compiler output
+        uses: actions/cache@v4
+        with:
+          path: |
+            dl
+            .buildroot-ccache
+          key: buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/qemu/x86_64/linux.config') }}-${{ github.sha }}
+          restore-keys: |
+            buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/qemu/x86_64/linux.config') }}-
+            buildroot-iso-${{ runner.os }}-
       - name: Configure
         run: make x86_64_iso_defconfig
       - name: Build ISO

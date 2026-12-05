@@ -13,10 +13,9 @@ not provide UEFI boot. It uses a minimal BusyBox configuration and the
 QEMU x86-64 kernel configuration, including network, graphics and sound
 drivers. DHCP is enabled on eth0. This is a console system; it does not
 include a graphical desktop. Use aplay to play WAV files and amixer to
-adjust the volume. Network access is configured via DHCP on eth0. The post-build script
-removes unused C++ and OpenMP runtimes; software that loads them dynamically
-must be accounted for before adding it to this image. For example, boot it
-in QEMU with:
+adjust the volume. The post-build script removes unused C++ and OpenMP
+runtimes; software that loads them dynamically must be accounted for before
+adding it to this image. For example, boot it in QEMU with:
 
   qemu-system-x86_64 -m 512 -cdrom output/images/rootfs.iso9660
 

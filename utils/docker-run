@@ -10,9 +10,7 @@ else
     GIT_DIR="$(cd "${MAIN_DIR}" && git rev-parse --no-flags --git-common-dir)"
 fi
 if test -z "${IMAGE}" ; then
-    # shellcheck disable=SC2016
-    IMAGE=$(grep ^image: "${MAIN_DIR}/.gitlab-ci.yml" | \
-            sed -e 's,^image: ,,g' | sed -e 's,\$CI_REGISTRY,registry.gitlab.com,g')
+    IMAGE="registry.gitlab.com/buildroot.org/buildroot/base:20250218.2110"
 fi
 
 declare -a docker_opts=(

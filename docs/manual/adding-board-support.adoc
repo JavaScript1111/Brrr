@@ -68,6 +68,5 @@ RUN ...
 COPY ...
 ----
 
-The current version _YYYYMMDD.HHMM_ can be found in the +.gitlab-ci.yml+
-file at the top of the Buildroot source tree; all past versions are
-listed in the aforementioned registry as well.
+The default version _YYYYMMDD.HHMM_ can be found in +utils/docker-run+;
+other versions are listed in the aforementioned registry as well.

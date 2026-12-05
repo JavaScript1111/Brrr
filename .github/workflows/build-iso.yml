@@ -6,6 +6,10 @@ on:
     branches: [master]
   pull_request:
 
+concurrency:
+  group: iso-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -27,9 +31,9 @@ jobs:
           path: |
             dl
             .buildroot-ccache
-          key: buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/qemu/x86_64/linux.config') }}-${{ github.sha }}
+          key: buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-${{ github.sha }}
           restore-keys: |
-            buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/qemu/x86_64/linux.config') }}-
+            buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-
             buildroot-iso-${{ runner.os }}-
       - name: Configure
         run: make x86_64_iso_defconfig

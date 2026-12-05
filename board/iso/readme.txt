@@ -25,3 +25,8 @@ and uploads the image as a workflow artifact.
 Re-running the workflow for the same commit reuses the cached ISO when
 available. A first build or a build of a changed commit still compiles
 Buildroot and can take significantly longer.
+
+After a successful build, the workflow deletes older completed runs of
+this ISO workflow, including their logs and artifacts. Other workflows
+and active runs are not removed. GitHub caches are managed separately.
+Cleanup is skipped for pull requests from forks, whose token is read-only.

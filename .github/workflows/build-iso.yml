@@ -21,11 +21,19 @@ jobs:
       BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
     steps:
       - uses: actions/checkout@v4
+      - name: Restore ISO for this exact commit
+        id: iso-cache
+        uses: actions/cache@v4
+        with:
+          path: output/images/rootfs.iso9660
+          key: buildroot-iso-image-${{ runner.os }}-${{ github.sha }}
       - name: Install build dependencies
+        if: steps.iso-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bzip2 cpio file g++ gcc git gzip libncurses-dev libssl-dev make patch perl python3 rsync unzip wget xz-utils
       - name: Cache downloads and compiler output
+        if: steps.iso-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -36,8 +44,10 @@ jobs:
             buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-
             buildroot-iso-${{ runner.os }}-
       - name: Configure
+        if: steps.iso-cache.outputs.cache-hit != 'true'
         run: make x86_64_iso_defconfig
       - name: Build ISO
+        if: steps.iso-cache.outputs.cache-hit != 'true'
         run: make -j"$(nproc)"
       - name: Upload ISO
         uses: actions/upload-artifact@v4

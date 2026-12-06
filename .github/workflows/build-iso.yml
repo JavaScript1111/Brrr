@@ -1,0 +1,113 @@
+name: Build ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: iso-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      # Increment when build-affecting workflow settings change.
+      ISO_IMAGE_BUILD_REV: 1
+      BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test internet terminal
+        run: python3 -m unittest discover -s board/iso/shell -p "test_*.py"
+      - name: Identify image build inputs
+        id: image-inputs
+        shell: bash
+        run: |
+          hash=$(git ls-files --stage -- . ':!.github/**' ':!docs/**' \
+            ':!board/iso/readme.txt' ':!board/iso/build-timings.py' | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "runner_image=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Restore ISO for identical build inputs
+        id: iso-cache
+        uses: actions/cache@v4
+        with:
+          path: output/images/rootfs.iso9660
+          key: buildroot-iso-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.ISO_IMAGE_BUILD_REV }}-${{ steps.image-inputs.outputs.runner_image }}-${{ steps.image-inputs.outputs.hash }}
+          restore-keys: |
+            buildroot-iso-image-${{ runner.os }}-${{ github.sha }}
+      - name: Check restored image
+        id: image
+        run: |
+          if [ -s output/images/rootfs.iso9660 ]; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "Using the ISO built for the same inputs."
+          else
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install build dependencies
+        if: steps.image.outputs.reused != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bzip2 cpio file g++ gcc git gzip libncurses-dev libssl-dev make patch perl python3 rsync unzip wget xz-utils
+      - name: Cache downloads and compiler output
+        if: steps.image.outputs.reused != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            dl
+            .buildroot-ccache
+          key: buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-${{ github.sha }}
+          restore-keys: |
+            buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-
+            buildroot-iso-${{ runner.os }}-
+      - name: Configure
+        if: steps.image.outputs.reused != 'true'
+        run: make x86_64_iso_defconfig
+      - name: Build ISO
+        if: steps.image.outputs.reused != 'true'
+        run: make
+      - name: Check kernel features and size
+        if: steps.image.outputs.reused != 'true'
+        run: |
+          board/iso/check-kernel.sh output/build/linux-6.18.7/.config output/images/bzImage
+      - name: Report build timings
+        if: always() && steps.image.outputs.reused != 'true'
+        run: |
+          if [ -f output/build/build-time.log ]; then
+            python3 board/iso/build-timings.py output/build/build-time.log | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -x output/host/bin/ccache ]; then
+              echo '### Compiler cache statistics' | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              BR_CACHE_DIR="$BR2_CCACHE_DIR" output/host/bin/ccache -s | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "No Buildroot timing log was produced."
+          fi
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildroot-x86_64-iso
+          path: output/images/rootfs.iso9660
+          if-no-files-found: error
+          retention-days: 7
+      - name: Delete older completed ISO workflow runs
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/build-iso.yml/runs?per_page=100" \
+            | jq -r --argjson current "$GITHUB_RUN_NUMBER" \
+                '.workflow_runs[] | select(.status == "completed" and .run_number < $current) | .id' \
+            > "$RUNNER_TEMP/old-iso-runs"
+          while IFS= read -r run_id; do
+            echo "Deleting old ISO run $run_id"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          done < "$RUNNER_TEMP/old-iso-runs"

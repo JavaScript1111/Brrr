@@ -976,7 +976,6 @@ support/scripts/check-bin-arch Shellcheck
 support/scripts/check-host-rpath Shellcheck
 support/scripts/expunge-gconv-modules Shellcheck
 support/scripts/fix-configure-powerpc64.sh lib_shellscript.EmptyLastLine
-support/scripts/generate-gitlab-ci-yml Shellcheck
 support/scripts/mkmakefile Shellcheck lib_shellscript.ConsecutiveEmptyLines
 support/scripts/setlocalversion Shellcheck
 support/testing/tests/core/post-build.sh Shellcheck

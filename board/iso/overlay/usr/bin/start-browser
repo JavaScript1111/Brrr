@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run the framebuffer browser on the console without a display server.
+export HOME=/root
+export SDL_VIDEODRIVER=fbcon
+export SDL_FBDEV=/dev/fb0
+export SDL_MOUSEDRV=PS2
+export SDL_MOUSEDEV=/dev/input/mice
+exec /usr/bin/netsurf-fb

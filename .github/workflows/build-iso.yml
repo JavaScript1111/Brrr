@@ -50,6 +50,14 @@ jobs:
       - name: Build ISO
         if: steps.iso-cache.outputs.cache-hit != 'true'
         run: make
+      - name: Report build timings
+        if: always() && steps.iso-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ -f output/build/build-time.log ]; then
+            python3 board/iso/build-timings.py output/build/build-time.log | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No Buildroot timing log was produced."
+          fi
       - name: Upload ISO
         uses: actions/upload-artifact@v4
         with:

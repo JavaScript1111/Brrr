@@ -1,28 +1,34 @@
-x86-64 BIOS ISO image
-=====================
+x86-64 BIOS browser ISO
+=======================
 
-Build the minimal Buildroot image with:
+Build the image with:
 
   make x86_64_iso_defconfig
   make
 
-The bootable CD image is output/images/rootfs.iso9660. It uses a
-RAM-based root filesystem, so changes are lost on reboot. This
-configuration targets x86-64 machines with legacy BIOS boot; it does
-not provide UEFI boot. It uses a minimal BusyBox configuration and the
-QEMU x86-64 kernel configuration with a smaller ISO-specific fragment.
-Network, graphics, sound, storage and USB drivers are retained; cgroups,
-System V IPC, automount, virtio balloon/MMIO and debug information are
-not included. DHCP is enabled on eth0. This is a console system; it does not
-include a graphical desktop. After logging in as root, the custom brsh
-command shell starts. Type help for its built-ins; use aplay to play WAV
-files and amixer to adjust the volume. BusyBox remains responsible for
-startup scripts, DHCP and common commands. brsh is not a POSIX shell:
-it does not support pipelines, redirection or shell expansions. The
-post-build script removes unused C++ and OpenMP runtimes; software that loads them dynamically must be accounted for before
-adding it to this image. For example, boot it in QEMU with:
+The bootable CD image is output/images/rootfs.iso9660. It boots into
+NetSurf, a lightweight framebuffer browser, without a desktop or display
+server. NetSurf 3.10 has limited JavaScript and web compatibility; many
+modern sites and streaming services will not work. The browser runs as
+root, so this is an experimental image, not a hardened browsing system.
 
-  qemu-system-x86_64 -m 512 -cdrom output/images/rootfs.iso9660
+Networking uses wired DHCP on eth0. Wi-Fi is not configured. The kernel
+retains QEMU x86-64 network, graphics, sound, storage and USB drivers;
+this is not a guarantee of support for every physical PC. It boots using
+legacy BIOS only, not UEFI. The root filesystem lives in RAM and changes
+are lost on reboot.
+
+Press Ctrl+Alt+F2 for a console login as root and the custom brsh shell;
+Ctrl+Alt+F1 returns to the browser. BusyBox provides startup and DHCP.
+The browser does not provide audio playback; aplay and amixer are available
+in the console for WAV files and volume. The post-build script removes
+unused C++ and OpenMP runtimes; account for dynamic loading before adding
+software to the image.
+
+For example, test with:
+
+  qemu-system-x86_64 -m 512 -cdrom output/images/rootfs.iso9660 \
+    -nic user,model=virtio-net-pci
 
 The GitHub Actions "Build ISO" workflow builds the same configuration
 and uploads the image as a workflow artifact.

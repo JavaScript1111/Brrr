@@ -21,3 +21,13 @@ CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_INPUT_MOUSEDEV=y
 CONFIG_MOUSE_PS2=y
 CONFIG_KEYBOARD_ATKBD=y
+
+# A smaller image; required hardware support stays built into the kernel.
+CONFIG_CC_OPTIMIZE_FOR_SIZE=y
+CONFIG_KERNEL_XZ=y
+CONFIG_EXPERT=y
+# CONFIG_MODULES is not set
+# CONFIG_KALLSYMS is not set
+# CONFIG_FTRACE is not set
+# CONFIG_PROFILING is not set
+# CONFIG_DEBUG_FS is not set

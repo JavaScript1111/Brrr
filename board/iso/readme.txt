@@ -14,8 +14,10 @@ root, so this is an experimental image, not a hardened browsing system.
 
 Networking uses wired DHCP on eth0. Wi-Fi is not configured. The kernel
 retains QEMU x86-64 network, graphics, sound, storage and USB drivers;
-this is not a guarantee of support for every physical PC. It boots using
-legacy BIOS only, not UEFI. The root filesystem lives in RAM and changes
+this is not a guarantee of support for every physical PC. The kernel is
+optimized for size and uses XZ compression. Loadable modules are disabled,
+so additional drivers cannot be loaded later. It boots using legacy BIOS
+only, not UEFI. The root filesystem lives in RAM and changes
 are lost on reboot.
 
 Press Ctrl+Alt+F2 for a console login as root and the custom brsh shell;

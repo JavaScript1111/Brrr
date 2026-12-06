@@ -71,6 +71,10 @@ jobs:
       - name: Build ISO
         if: steps.image.outputs.reused != 'true'
         run: make
+      - name: Check kernel features and size
+        if: steps.image.outputs.reused != 'true'
+        run: |
+          board/iso/check-kernel.sh output/build/linux-6.18.7/.config output/images/bzImage
       - name: Report build timings
         if: always() && steps.image.outputs.reused != 'true'
         run: |

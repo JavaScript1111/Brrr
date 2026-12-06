@@ -1,31 +1,30 @@
-x86-64 BIOS browser ISO
-=======================
+x86-64 BIOS internet terminal ISO
+================================
 
 Build the image with:
 
   make x86_64_iso_defconfig
   make
 
-The bootable CD image is output/images/rootfs.iso9660. It boots into
-NetSurf, a lightweight framebuffer browser, without a desktop or display
-server. NetSurf 3.10 has limited JavaScript and web compatibility; many
-modern sites and streaming services will not work. The browser runs as
-root, so this is an experimental image, not a hardened browsing system.
+The bootable CD image is output/images/rootfs.iso9660. Log in as root on
+tty1 to reach the simple terminal. Its only command downloads a URL and
+prints the response:
 
-Networking uses wired DHCP on eth0. Wi-Fi is not configured. The kernel
-retains QEMU x86-64 network, graphics, sound, storage and USB drivers;
-this is not a guarantee of support for every physical PC. The kernel is
-optimized for size and uses XZ compression. Loadable modules are disabled,
-so additional drivers cannot be loaded later. It boots using legacy BIOS
-only, not UEFI. The root filesystem lives in RAM and changes
-are lost on reboot.
+  get https://example.com
 
-Press Ctrl+Alt+F2 for a console login as root and the custom brsh shell;
-Ctrl+Alt+F1 returns to the browser. BusyBox provides startup and DHCP.
-The browser does not provide audio playback; aplay and amixer are available
-in the console for WAV files and volume. The post-build script removes
-unused C++ and OpenMP runtimes; account for dynamic loading before adding
-software to the image.
+HTTP and HTTPS are supported; redirects are restricted to those protocols
+and HTTPS certificates are verified. The terminal is not a security sandbox:
+the system logs in as root and retains other programs and startup scripts.
+Press Ctrl+D to log out.
+
+There is no graphical interface at startup. NetSurf, SDL, fonts and graphics
+drivers remain in the image for future use, along with BusyBox for startup
+and DHCP. Networking uses wired DHCP on eth0; Wi-Fi is not configured.
+The kernel uses XZ compression and has no loadable modules, so only built-in
+drivers work. This targets QEMU x86-64 and legacy BIOS, not UEFI; hardware
+support on physical PCs is not guaranteed. The filesystem lives in RAM and
+changes disappear on reboot. Sound tools remain installed but are not exposed
+by the single-command terminal.
 
 For example, test with:
 

@@ -24,6 +24,8 @@ jobs:
       BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
     steps:
       - uses: actions/checkout@v4
+      - name: Test internet terminal
+        run: python3 -m unittest discover -s board/iso/shell -p "test_*.py"
       - name: Identify image build inputs
         id: image-inputs
         shell: bash

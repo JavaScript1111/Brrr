@@ -9,57 +9,41 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define MAX_ARGS 64
+#ifndef BRSH_CURL
+#define BRSH_CURL "/usr/bin/curl"
+#endif
 
-/* Split words in place, supporting quotes and backslash escapes. */
-static int split(char *line, char **args)
+/* One user-facing command: get an HTTP(S) URL and print its response. */
+static void get_url(const char *url)
 {
-    char *readp = line, *writep = line;
-    int count = 0;
+    pid_t child;
+    int status;
 
-    while (*readp) {
-        int quote = 0;
-        while (*readp == ' ' || *readp == '\t' || *readp == '\n')
-            readp++;
-        if (!*readp)
-            break;
-        if (count == MAX_ARGS - 1) {
-            fprintf(stderr, "brsh: too many arguments\n");
-            return -1;
-        }
-        args[count++] = writep;
-        while (*readp) {
-            char c = *readp++;
-            if (!quote && (c == ' ' || c == '\t' || c == '\n'))
-                break;
-            if (c == '\\' && quote != '\'') {
-                if (!*readp || *readp == '\n') {
-                    fprintf(stderr, "brsh: incomplete escape\n");
-                    return -1;
-                }
-                *writep++ = *readp++;
-            } else if (c == '\'' || c == '"') {
-                if (!quote)
-                    quote = c;
-                else if (quote == c)
-                    quote = 0;
-                else
-                    *writep++ = c;
-            } else if (!quote && strchr("|&;<>$`", c)) {
-                fprintf(stderr, "brsh: pipes, redirection and expansions are not supported\n");
-                return -1;
-            } else {
-                *writep++ = c;
-            }
-        }
-        if (quote) {
-            fprintf(stderr, "brsh: unclosed quote\n");
-            return -1;
-        }
-        *writep++ = '\0';
+    fflush(stdout);
+    child = fork();
+    if (child < 0) {
+        perror("fork");
+        return;
     }
-    args[count] = NULL;
-    return count;
+    if (child == 0) {
+        signal(SIGINT, SIG_DFL);
+        execl(BRSH_CURL, "curl", "--disable", "--fail", "--silent",
+              "--show-error", "--location", "--max-time", "60",
+              "--proto", "=http,https", "--proto-redir", "=http,https",
+              "--", url, (char *)NULL);
+        perror("curl");
+        _exit(127);
+    }
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) {
+            perror("waitpid");
+            return;
+        }
+    }
+    if (WIFEXITED(status) && WEXITSTATUS(status) != 0)
+        fprintf(stderr, "get: download failed (curl exit %d)\n", WEXITSTATUS(status));
+    else if (WIFSIGNALED(status))
+        fprintf(stderr, "get: interrupted\n");
 }
 
 int main(void)
@@ -68,55 +52,28 @@ int main(void)
     size_t size = 0;
     int interactive = isatty(STDIN_FILENO);
 
-    if (!getenv("PATH"))
-        setenv("PATH", "/bin:/sbin:/usr/bin:/usr/sbin", 1);
     signal(SIGINT, SIG_IGN);
     if (interactive)
-        puts("Brrr shell. Type help for commands.");
+        puts("Brrr internet terminal. Use: get https://example.com (Ctrl+D to log out)");
     for (;;) {
-        char *args[MAX_ARGS];
-        int count, status;
-        pid_t pid;
-
+        char *save, *command, *url, *extra;
         if (interactive) {
             fputs("brrr> ", stdout);
             fflush(stdout);
         }
         if (getline(&line, &size, stdin) < 0)
             break;
-        count = split(line, args);
-        if (count <= 0)
+        command = strtok_r(line, " \t\r\n", &save);
+        if (!command)
             continue;
-        if (!strcmp(args[0], "exit"))
-            break;
-        if (!strcmp(args[0], "help")) {
-            puts("Built-ins: help, cd [directory], exit");
-            puts("Other commands: ls, cat, ping, aplay, amixer and more.");
-            puts("Quotes work; pipes, redirection and expansions are not supported.");
-            continue;
-        }
-        if (!strcmp(args[0], "cd")) {
-            const char *dir = count > 1 ? args[1] : getenv("HOME");
-            if (count > 2)
-                fprintf(stderr, "cd: too many arguments\n");
-            else if (chdir(dir && *dir ? dir : "/") < 0)
-                perror("cd");
+        url = strtok_r(NULL, " \t\r\n", &save);
+        extra = strtok_r(NULL, " \t\r\n", &save);
+        if (strcmp(command, "get") || !url || extra ||
+            (strncmp(url, "https://", 8) && strncmp(url, "http://", 7))) {
+            fprintf(stderr, "Usage: get https://example.com\n");
             continue;
         }
-        fflush(stdout);
-        pid = fork();
-        if (pid < 0) {
-            perror("fork");
-            continue;
-        }
-        if (pid == 0) {
-            signal(SIGINT, SIG_DFL);
-            execvp(args[0], args);
-            perror(args[0]);
-            _exit(127);
-        }
-        while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
-            ;
+        get_url(url);
     }
     free(line);
     return 0;

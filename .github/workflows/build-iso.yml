@@ -19,22 +19,43 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
+      # Increment when build-affecting workflow settings change.
+      ISO_IMAGE_BUILD_REV: 1
       BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
     steps:
       - uses: actions/checkout@v4
-      - name: Restore ISO for this exact commit
+      - name: Identify image build inputs
+        id: image-inputs
+        shell: bash
+        run: |
+          hash=$(git ls-files --stage -- . ':!.github/**' ':!docs/**' \
+            ':!board/iso/readme.txt' ':!board/iso/build-timings.py' | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "runner_image=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Restore ISO for identical build inputs
         id: iso-cache
         uses: actions/cache@v4
         with:
           path: output/images/rootfs.iso9660
-          key: buildroot-iso-image-${{ runner.os }}-${{ github.sha }}
+          key: buildroot-iso-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.ISO_IMAGE_BUILD_REV }}-${{ steps.image-inputs.outputs.runner_image }}-${{ steps.image-inputs.outputs.hash }}
+          restore-keys: |
+            buildroot-iso-image-${{ runner.os }}-${{ github.sha }}
+      - name: Check restored image
+        id: image
+        run: |
+          if [ -s output/images/rootfs.iso9660 ]; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "Using the ISO built for the same inputs."
+          else
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install build dependencies
-        if: steps.iso-cache.outputs.cache-hit != 'true'
+        if: steps.image.outputs.reused != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bc bzip2 cpio file g++ gcc git gzip libncurses-dev libssl-dev make patch perl python3 rsync unzip wget xz-utils
       - name: Cache downloads and compiler output
-        if: steps.iso-cache.outputs.cache-hit != 'true'
+        if: steps.image.outputs.reused != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -45,16 +66,22 @@ jobs:
             buildroot-iso-${{ runner.os }}-${{ hashFiles('configs/x86_64_iso_defconfig', 'board/iso/linux.fragment', 'board/iso/prune-libraries.sh', 'board/qemu/x86_64/linux.config') }}-
             buildroot-iso-${{ runner.os }}-
       - name: Configure
-        if: steps.iso-cache.outputs.cache-hit != 'true'
+        if: steps.image.outputs.reused != 'true'
         run: make x86_64_iso_defconfig
       - name: Build ISO
-        if: steps.iso-cache.outputs.cache-hit != 'true'
+        if: steps.image.outputs.reused != 'true'
         run: make
       - name: Report build timings
-        if: always() && steps.iso-cache.outputs.cache-hit != 'true'
+        if: always() && steps.image.outputs.reused != 'true'
         run: |
           if [ -f output/build/build-time.log ]; then
             python3 board/iso/build-timings.py output/build/build-time.log | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -x output/host/bin/ccache ]; then
+              echo '### Compiler cache statistics' | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              BR_CACHE_DIR="$BR2_CCACHE_DIR" output/host/bin/ccache -s | tee -a "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "No Buildroot timing log was produced."
           fi

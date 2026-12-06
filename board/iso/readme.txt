@@ -33,9 +33,12 @@ For example, test with:
 The GitHub Actions "Build ISO" workflow builds the same configuration
 and uploads the image as a workflow artifact.
 
-Re-running the workflow for the same commit reuses the cached ISO when
-available. A first build or a build of a changed commit still compiles
-Buildroot and can take significantly longer.
+The workflow reuses a cached ISO when the tracked build inputs and runner
+image match, including after documentation-only or workflow-only changes.
+A first build or changes to build inputs still compile Buildroot and can
+take significantly longer. Increase ISO_IMAGE_BUILD_REV in the workflow
+when changing build-affecting workflow settings. Cached images can retain
+the version string of the commit that originally produced them.
 
 After a successful build, the workflow deletes older completed runs of
 this ISO workflow, including their logs and artifacts. Other workflows
